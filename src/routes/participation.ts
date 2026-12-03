@@ -65,6 +65,11 @@ router.post("/events/:id/join", verifyToken, async (req, res) => {
 router.delete("/events/:id/join", verifyToken, async (req, res) => {
   const eventId = toObjectId(String(req.params.id));
   const { events, participants } = await collections();
+  const event = await events.findOne({ _id: eventId }, { projection: { eventDate: 1 } });
+  if (!event) throw new HttpError(404, "Event not found");
+  if (event.eventDate.getTime() <= Date.now()) {
+    throw new HttpError(400, "This event has already started, so you can no longer leave it");
+  }
 
   const previous = await participants.findOneAndUpdate(
     { eventId, "user.id": req.user!.id, status: { $in: ["going", "waitlisted"] } },
@@ -136,6 +141,7 @@ router.get("/joined", verifyToken, async (req, res) => {
             eventDate: 1,
             durationHours: 1,
             capacity: 1,
+            itemsToBring: 1,
             counts: 1,
             organizer: { id: 1, name: 1, image: 1 },
           },
