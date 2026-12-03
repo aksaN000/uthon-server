@@ -8,7 +8,10 @@ function getClient() {
   if (!clientPromise) {
     const uri = process.env.MONGODB_URI;
     if (!uri) throw new Error("MONGODB_URI is not set");
-    clientPromise = new MongoClient(uri).connect();
+    clientPromise = new MongoClient(uri).connect().catch((error) => {
+      clientPromise = null;
+      throw error;
+    });
   }
   return clientPromise;
 }
@@ -32,7 +35,10 @@ function ensureIndexes(db: Db) {
 export async function getDb(): Promise<Db> {
   const client = await getClient();
   const db = client.db(process.env.DB_NAME ?? "uthon");
-  indexesReady ??= ensureIndexes(db);
+  indexesReady ??= ensureIndexes(db).catch((error) => {
+    indexesReady = null;
+    throw error;
+  });
   await indexesReady;
   return db;
 }
