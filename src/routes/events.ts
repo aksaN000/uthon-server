@@ -18,6 +18,17 @@ const SORTS: Record<string, Sort> = {
 
 export const PUBLIC_EVENT = { "location.meetingPoint": 0, "organizer.email": 0 } as const;
 
+const HOUR = 3600000;
+const endOf = { $add: ["$eventDate", { $multiply: ["$durationHours", HOUR] }] };
+
+export function notEnded(now = new Date()): Filter<EventDoc> {
+  return { eventDate: { $gte: new Date(now.getTime() - 12 * HOUR) }, $expr: { $gt: [endOf, now] } };
+}
+
+export function ended(now = new Date()): Filter<EventDoc> {
+  return { eventDate: { $lt: now }, $expr: { $lte: [endOf, now] } };
+}
+
 export function publicEvent(event: EventDoc) {
   const { meetingPoint: _meetingPoint, ...location } = event.location;
   const { email: _email, ...organizer } = event.organizer;
@@ -36,7 +47,7 @@ function buildLocation(location: z.infer<typeof eventSchema>["location"]): Event
 
 router.get("/", async (req, res) => {
   const query = listQuerySchema.parse(req.query);
-  const filter: Filter<EventDoc> = { eventDate: { $gte: new Date() } };
+  const filter: Filter<EventDoc> = notEnded();
 
   if (query.type) filter.type = query.type;
   if (query.division) filter["location.division"] = query.division;
@@ -56,7 +67,7 @@ router.get("/upcoming", async (req, res) => {
   const limit = Math.min(Math.max(Number(req.query.limit) || 6, 1), 24);
   const { events } = await collections();
   const result = await events
-    .find({ eventDate: { $gte: new Date() } }, { projection: PUBLIC_EVENT })
+    .find(notEnded(), { projection: PUBLIC_EVENT })
     .sort({ eventDate: 1 })
     .limit(limit)
     .toArray();
@@ -65,9 +76,7 @@ router.get("/upcoming", async (req, res) => {
 
 router.get("/past", async (req, res) => {
   const query = pastQuerySchema.parse(req.query);
-  const filter: Filter<EventDoc> = {
-    $expr: { $lt: [{ $add: ["$eventDate", { $multiply: ["$durationHours", 3600000] }] }, new Date()] },
-  };
+  const filter: Filter<EventDoc> = ended();
   if (query.type) filter.type = query.type;
   if (query.division) filter["location.division"] = query.division;
   if (query.search) {
@@ -181,6 +190,7 @@ router.post("/", verifyToken, async (req, res) => {
   const now = new Date();
   const doc: EventDoc = {
     ...data,
+    itemsToBring: data.itemsToBring ?? [],
     customType: resolveCustomType(data.type, data.customType),
     location: buildLocation(data.location),
     capacity: data.capacity ?? null,

@@ -44,7 +44,7 @@ export const eventSchema = z.object({
     .min(1, "Capacity must be at least 1")
     .max(5000, "Capacity is too large")
     .nullish(),
-  itemsToBring: z.array(z.string().trim().min(1).max(60)).max(10, "Add at most 10 items").default([]),
+  itemsToBring: z.array(z.string().trim().min(1).max(60)).max(10, "Add at most 10 items").optional(),
 });
 
 export const eventUpdateSchema = eventSchema.partial();
@@ -63,7 +63,7 @@ export const pastQuerySchema = z.object({
   type: z.enum(EVENT_TYPES).optional(),
   division: z.enum(DIVISIONS).optional(),
   sort: z.enum(["recent", "oldest"]).default("recent"),
-  limit: z.coerce.number().int().min(1).max(60).default(24),
+  limit: z.coerce.number().int().min(1).max(120).default(24),
 });
 
 export const joinSchema = z.object({
