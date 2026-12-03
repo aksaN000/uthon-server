@@ -69,6 +69,12 @@ export type EventDoc = {
   seed?: boolean;
 };
 
+export type SubscriberDoc = {
+  email: string;
+  district: string | null;
+  createdAt: Date;
+};
+
 export type ParticipantStatus = "going" | "waitlisted" | "cancelled" | "released";
 
 export type ParticipantDoc = {

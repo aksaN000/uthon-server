@@ -7,6 +7,7 @@ import attendanceRouter from "./routes/attendance.js";
 import coverageRouter from "./routes/coverage.js";
 import cronRouter from "./routes/cron.js";
 import eventsRouter from "./routes/events.js";
+import newsletterRouter from "./routes/newsletter.js";
 import participationRouter from "./routes/participation.js";
 import statsRouter from "./routes/stats.js";
 
@@ -24,6 +25,7 @@ app.use("/events", eventsRouter);
 app.use(participationRouter);
 app.use(attendanceRouter);
 app.use(statsRouter);
+app.use(newsletterRouter);
 app.use(cronRouter);
 
 app.use(notFound);

@@ -58,6 +58,19 @@ export const listQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).optional(),
 });
 
+export const subscribeSchema = z.object({
+  email: z
+    .string({ message: "Please enter your email address" })
+    .trim()
+    .toLowerCase()
+    .max(254, "That email address is too long")
+    .pipe(z.email({ message: "Please enter a valid email address" })),
+  district: z
+    .string()
+    .nullish()
+    .refine((name) => !name || DISTRICTS.some((d) => d.name === name), "Please choose a district from the list"),
+});
+
 export const pastQuerySchema = z.object({
   search: z.string().trim().max(100).optional(),
   type: z.enum(EVENT_TYPES).optional(),

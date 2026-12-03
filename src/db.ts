@@ -1,5 +1,5 @@
 import { MongoClient, type Db } from "mongodb";
-import type { EventDoc, ParticipantDoc } from "./types.js";
+import type { EventDoc, ParticipantDoc, SubscriberDoc } from "./types.js";
 
 let clientPromise: Promise<MongoClient> | null = null;
 let indexesReady: Promise<unknown> | null = null;
@@ -29,6 +29,7 @@ function ensureIndexes(db: Db) {
     ),
     participants.createIndex({ eventId: 1, "user.id": 1 }, { unique: true }),
     participants.createIndex({ "user.id": 1 }),
+    db.collection("subscribers").createIndex({ email: 1 }, { unique: true }),
     participants.createIndex(
       { certificateCode: 1 },
       { unique: true, partialFilterExpression: { certificateCode: { $type: "string" } } },
@@ -52,6 +53,7 @@ export async function collections() {
   return {
     events: db.collection<EventDoc>("events"),
     participants: db.collection<ParticipantDoc>("participants"),
+    subscribers: db.collection<SubscriberDoc>("subscribers"),
   };
 }
 
