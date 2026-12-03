@@ -67,5 +67,10 @@ Environment variables:
 | `DB_NAME` | Database name, default `uthon` |
 | `CLIENT_URL` | Client URL, used for CORS and JWT verification |
 | `CHECKIN_SECRET` | Secret for signing QR check-in codes |
+| `CRON_SECRET` | Secret that Vercel Cron sends to refresh the sample events |
 
-`npm run seed` adds demo events across Bangladesh (run the client's `npm run demo-users` first so the demo accounts exist).
+## Sample events
+
+`npm run seed` adds sample events across Bangladesh (run the client's `npm run demo-users` first so the demo accounts exist). Every sample event is stored with `seed: true`, so a refresh never touches events created by real users.
+
+In production, a Vercel cron job (`vercel.json`) calls `GET /cron/refresh-demo` every day at 3:00 am Bangladesh time with `Authorization: Bearer <CRON_SECRET>`. The refresh deletes the old sample events and their sign-ups and builds a fresh set relative to that day, so the site always has upcoming events, past events with impact reports, and one event at 2:00 pm for trying QR check-in.
