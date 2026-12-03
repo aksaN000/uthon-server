@@ -1,9 +1,11 @@
 import { Router } from "express";
+import type { Filter } from "mongodb";
 import { collections } from "../db.js";
 import { verifyToken } from "../middleware/auth.js";
 import { HttpError } from "../middleware/errors.js";
+import { newCertificateCode } from "../services/certificates.js";
 import type { EventDoc } from "../types.js";
-import { PUBLIC_EVENT } from "./events.js";
+import { ended, PUBLIC_EVENT } from "./events.js";
 
 const router = Router();
 
@@ -62,15 +64,35 @@ router.get("/organizers/:id", async (req, res) => {
   });
 });
 
+type ImpactStats = { eventsAttended: number; eventsOrganised: number; verifiedHours: number; hoursByType: Record<string, number> };
+
 const BADGES = [
-  { id: "first-event", label: "First event", test: (s: ImpactStats) => s.eventsAttended >= 1 },
-  { id: "five-events", label: "5 events", test: (s: ImpactStats) => s.eventsAttended >= 5 },
+  { id: "first-event", label: "First event", test: (s: ImpactStats) => s.eventsAttended + s.eventsOrganised >= 1 },
+  { id: "five-events", label: "5 events", test: (s: ImpactStats) => s.eventsAttended + s.eventsOrganised >= 5 },
   { id: "ten-hours", label: "10 verified hours", test: (s: ImpactStats) => s.verifiedHours >= 10 },
   { id: "twenty-five-hours", label: "25 verified hours", test: (s: ImpactStats) => s.verifiedHours >= 25 },
   { id: "three-causes", label: "3 different causes", test: (s: ImpactStats) => Object.keys(s.hoursByType).length >= 3 },
 ];
 
-type ImpactStats = { eventsAttended: number; verifiedHours: number; hoursByType: Record<string, number> };
+type Role = "volunteer" | "organiser";
+
+function organisedAndProven(): Filter<EventDoc> {
+  return { ...ended(), "counts.attended": { $gte: 1 } };
+}
+
+const causeOf = (event: EventDoc) => (event.type === "Other" && event.customType ? event.customType : event.type);
+
+async function organiserCertificates(userId: string) {
+  const { events } = await collections();
+  const organised = await events.find({ "organizer.id": userId, ...organisedAndProven() }).sort({ eventDate: -1 }).toArray();
+  for (const event of organised) {
+    if (event.organizerCertificate) continue;
+    const code = newCertificateCode();
+    const result = await events.updateOne({ _id: event._id, organizerCertificate: null }, { $set: { organizerCertificate: code } });
+    event.organizerCertificate = result.modifiedCount === 1 ? code : (await events.findOne({ _id: event._id }))?.organizerCertificate;
+  }
+  return organised.filter((event) => event.organizerCertificate);
+}
 
 router.get("/me/impact", verifyToken, async (req, res) => {
   const { participants } = await collections();
@@ -79,61 +101,86 @@ router.get("/me/impact", verifyToken, async (req, res) => {
       { $match: { "user.id": req.user!.id, attended: true } },
       { $lookup: { from: "events", localField: "eventId", foreignField: "_id", as: "event" } },
       { $unwind: "$event" },
-      { $sort: { "event.eventDate": -1 } },
     ])
     .toArray();
+  const organised = await organiserCertificates(req.user!.id);
 
-  const stats: ImpactStats = { eventsAttended: attended.length, verifiedHours: 0, hoursByType: {} };
-  for (const item of attended) {
-    stats.verifiedHours += item.event.durationHours;
-    const cause = item.event.type === "Other" && item.event.customType ? item.event.customType : item.event.type;
-    stats.hoursByType[cause] = (stats.hoursByType[cause] ?? 0) + item.event.durationHours;
+  const services: { role: Role; code: string; event: EventDoc }[] = [
+    ...attended.map((a) => ({ role: "volunteer" as const, code: a.certificateCode, event: a.event })),
+    ...organised.map((event) => ({ role: "organiser" as const, code: event.organizerCertificate!, event })),
+  ].sort((a, b) => b.event.eventDate.getTime() - a.event.eventDate.getTime());
+
+  const stats: ImpactStats = { eventsAttended: attended.length, eventsOrganised: organised.length, verifiedHours: 0, hoursByType: {} };
+  for (const { event } of services) {
+    stats.verifiedHours += event.durationHours;
+    stats.hoursByType[causeOf(event)] = (stats.hoursByType[causeOf(event)] ?? 0) + event.durationHours;
   }
 
   res.json({
     ...stats,
-    districts: [...new Set(attended.map((a) => a.event.location.district))],
+    districts: [...new Set(services.map((s) => s.event.location.district))],
     badges: BADGES.map(({ id, label, test }) => ({ id, label, earned: test(stats) })),
-    certificates: attended.map((a) => ({
-      code: a.certificateCode,
-      eventId: a.event._id,
-      title: a.event.title,
-      type: a.event.type,
-      customType: a.event.customType ?? null,
-      district: a.event.location.district,
-      eventDate: a.event.eventDate,
-      hours: a.event.durationHours,
+    certificates: services.map(({ role, code, event }) => ({
+      code,
+      role,
+      eventId: event._id,
+      title: event.title,
+      type: event.type,
+      customType: event.customType ?? null,
+      district: event.location.district,
+      eventDate: event.eventDate,
+      hours: event.durationHours,
     })),
   });
 });
 
+function certificateEvent(event: EventDoc) {
+  return {
+    id: event._id,
+    title: event.title,
+    type: event.type,
+    customType: event.customType ?? null,
+    eventDate: event.eventDate,
+    hours: event.durationHours,
+    district: event.location.district,
+    area: event.location.area,
+    organizer: event.organizer.name,
+    organizerId: event.organizer.id,
+  };
+}
+
 router.get("/certificates/:code", async (req, res) => {
-  const { participants } = await collections();
+  const code = String(req.params.code).toUpperCase();
+  const { events, participants } = await collections();
   const [found] = await participants
     .aggregate<{ user: { name: string }; checkedInAt: Date; certificateCode: string; event: EventDoc }>([
-      { $match: { certificateCode: String(req.params.code).toUpperCase(), attended: true } },
+      { $match: { certificateCode: code, attended: true } },
       { $lookup: { from: "events", localField: "eventId", foreignField: "_id", as: "event" } },
       { $unwind: "$event" },
     ])
     .toArray();
-  if (!found) throw new HttpError(404, "No certificate matches this code");
 
+  if (found) {
+    res.json({
+      code: found.certificateCode,
+      role: "volunteer",
+      volunteer: found.user.name,
+      checkedInAt: found.checkedInAt,
+      volunteersCheckedIn: null,
+      event: certificateEvent(found.event),
+    });
+    return;
+  }
+
+  const organised = await events.findOne({ organizerCertificate: code, ...organisedAndProven() });
+  if (!organised) throw new HttpError(404, "No certificate matches this code");
   res.json({
-    code: found.certificateCode,
-    volunteer: found.user.name,
-    checkedInAt: found.checkedInAt,
-    event: {
-      id: found.event._id,
-      title: found.event.title,
-      type: found.event.type,
-      customType: found.event.customType ?? null,
-      eventDate: found.event.eventDate,
-      hours: found.event.durationHours,
-      district: found.event.location.district,
-      area: found.event.location.area,
-      organizer: found.event.organizer.name,
-      organizerId: found.event.organizer.id,
-    },
+    code,
+    role: "organiser",
+    volunteer: organised.organizer.name,
+    checkedInAt: null,
+    volunteersCheckedIn: organised.counts.attended,
+    event: certificateEvent(organised),
   });
 });
 

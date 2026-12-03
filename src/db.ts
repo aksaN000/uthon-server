@@ -23,6 +23,10 @@ function ensureIndexes(db: Db) {
     events.createIndex({ eventDate: 1 }),
     events.createIndex({ "organizer.id": 1 }),
     events.createIndex({ "location.geo": "2dsphere" }),
+    events.createIndex(
+      { organizerCertificate: 1 },
+      { unique: true, partialFilterExpression: { organizerCertificate: { $type: "string" } } },
+    ),
     participants.createIndex({ eventId: 1, "user.id": 1 }, { unique: true }),
     participants.createIndex({ "user.id": 1 }),
     participants.createIndex(

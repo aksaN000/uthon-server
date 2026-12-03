@@ -63,6 +63,7 @@ export type EventDoc = {
   counts: { going: number; waitlisted: number; attended: number };
   report: EventReport | null;
   photoCredits?: PhotoCredit[];
+  organizerCertificate?: string | null;
   createdAt: Date;
   updatedAt: Date;
   seed?: boolean;

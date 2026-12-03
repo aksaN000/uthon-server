@@ -16,7 +16,7 @@ const SORTS: Record<string, Sort> = {
   newest: { createdAt: -1 },
 };
 
-export const PUBLIC_EVENT = { "location.meetingPoint": 0, "organizer.email": 0 } as const;
+export const PUBLIC_EVENT = { "location.meetingPoint": 0, "organizer.email": 0, organizerCertificate: 0 } as const;
 
 const HOUR = 3600000;
 const endOf = { $add: ["$eventDate", { $multiply: ["$durationHours", HOUR] }] };
@@ -32,7 +32,8 @@ export function ended(now = new Date()): Filter<EventDoc> {
 export function publicEvent(event: EventDoc) {
   const { meetingPoint: _meetingPoint, ...location } = event.location;
   const { email: _email, ...organizer } = event.organizer;
-  return { ...event, location, organizer };
+  const { organizerCertificate: _certificate, ...rest } = event;
+  return { ...rest, location, organizer };
 }
 
 function buildLocation(location: z.infer<typeof eventSchema>["location"]): EventDoc["location"] {
