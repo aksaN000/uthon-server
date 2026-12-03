@@ -45,6 +45,7 @@ Users log in on the Next.js client with BetterAuth. The client gets a short-live
 | GET | `/me/impact` | JWT | Your verified hours, badges and certificates |
 | GET | `/certificates/:code` | public | Verify a certificate |
 | GET | `/stats` | public | Totals for the home page |
+| POST | `/newsletter` | public | Join the mailing list with an optional district (duplicates are recognised) |
 
 Errors return `{ "message": "..." }` with a matching status code (400, 401, 403, 404, 409).
 
