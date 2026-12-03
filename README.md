@@ -2,6 +2,7 @@
 
 REST API for [Uthon](https://github.com/aksaN000/uthon-client), a community service events platform for Bangladesh. It handles events, sign-ups, waitlists, QR check-in, certificates, impact reports and coverage data.
 
+**Live site:** https://uthon-client.vercel.app
 **Live API:** https://uthon-server.vercel.app
 
 ## Tech stack
