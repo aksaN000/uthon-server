@@ -9,6 +9,7 @@ export const EVENT_TYPES = [
   "Health Camp",
   "Education",
   "Blood Donation Camp",
+  "Other",
 ] as const;
 
 export const TRAVEL_MODES = ["Walking", "Rickshaw", "Bus", "CNG", "Car", "Motorbike", "Bicycle"] as const;
@@ -45,6 +46,7 @@ export type EventDoc = {
   title: string;
   description: string;
   type: EventType;
+  customType?: string | null;
   thumbnail: string;
   location: {
     division: string;

@@ -5,7 +5,7 @@ import { verifyToken } from "../middleware/auth.js";
 import { HttpError } from "../middleware/errors.js";
 import { confirmWindow, promoteWaitlist, releaseUnconfirmed } from "../services/seats.js";
 import type { EventDoc } from "../types.js";
-import { escapeRegex, eventSchema, eventUpdateSchema, listQuerySchema, pastQuerySchema, toObjectId } from "../validation.js";
+import { escapeRegex, eventSchema, eventUpdateSchema, listQuerySchema, pastQuerySchema, resolveCustomType, toObjectId } from "../validation.js";
 import type { z } from "zod";
 
 const router = Router();
@@ -43,7 +43,7 @@ router.get("/", async (req, res) => {
   if (query.district) filter["location.district"] = query.district;
   if (query.search) {
     const pattern = { $regex: escapeRegex(query.search), $options: "i" };
-    filter.$or = [{ title: pattern }, { "location.area": pattern }, { "location.district": pattern }];
+    filter.$or = [{ title: pattern }, { customType: pattern }, { "location.area": pattern }, { "location.district": pattern }];
   }
 
   const { events } = await collections();
@@ -69,10 +69,19 @@ router.get("/past", async (req, res) => {
     $expr: { $lt: [{ $add: ["$eventDate", { $multiply: ["$durationHours", 3600000] }] }, new Date()] },
   };
   if (query.type) filter.type = query.type;
+  if (query.division) filter["location.division"] = query.division;
+  if (query.search) {
+    const pattern = { $regex: escapeRegex(query.search), $options: "i" };
+    filter.$or = [{ title: pattern }, { customType: pattern }, { "location.area": pattern }, { "location.district": pattern }];
+  }
 
   const { events } = await collections();
   const [list, [summary]] = await Promise.all([
-    events.find(filter, { projection: PUBLIC_EVENT }).sort({ eventDate: -1 }).limit(query.limit).toArray(),
+    events
+      .find(filter, { projection: PUBLIC_EVENT })
+      .sort({ eventDate: query.sort === "oldest" ? 1 : -1 })
+      .limit(query.limit)
+      .toArray(),
     events
       .aggregate<{ totals: Record<string, number | string[]>[]; items: { _id: string; quantity: number }[] }>([
         { $match: filter },
@@ -172,6 +181,7 @@ router.post("/", verifyToken, async (req, res) => {
   const now = new Date();
   const doc: EventDoc = {
     ...data,
+    customType: resolveCustomType(data.type, data.customType),
     location: buildLocation(data.location),
     capacity: data.capacity ?? null,
     organizer: req.user!,
@@ -208,6 +218,9 @@ router.patch("/:id", verifyToken, async (req, res) => {
   const changes: Partial<EventDoc> = { ...rest, updatedAt: new Date() };
   if (location) changes.location = buildLocation(location);
   if (data.capacity === null) changes.capacity = null;
+  if (data.type !== undefined || data.customType !== undefined) {
+    changes.customType = resolveCustomType(data.type ?? event.type, data.customType ?? event.customType);
+  }
 
   const { events } = await collections();
   await events.updateOne({ _id: event._id }, { $set: changes });

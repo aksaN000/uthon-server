@@ -30,6 +30,7 @@ export const eventSchema = z.object({
     .min(30, "Description must be at least 30 characters")
     .max(2000, "Description is too long"),
   type: z.enum(EVENT_TYPES, { message: "Please choose an event type" }),
+  customType: z.string().trim().max(40, "Event type name is too long").nullish(),
   thumbnail: z.url({ message: "Thumbnail must be a valid image URL" }),
   location: locationSchema,
   eventDate: futureDate,
@@ -58,7 +59,10 @@ export const listQuerySchema = z.object({
 });
 
 export const pastQuerySchema = z.object({
+  search: z.string().trim().max(100).optional(),
   type: z.enum(EVENT_TYPES).optional(),
+  division: z.enum(DIVISIONS).optional(),
+  sort: z.enum(["recent", "oldest"]).default("recent"),
   limit: z.coerce.number().int().min(1).max(60).default(24),
 });
 
@@ -89,4 +93,11 @@ export function toObjectId(id: string, what = "Event") {
 
 export function escapeRegex(text: string) {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+export function resolveCustomType(type: string, customType: string | null | undefined) {
+  if (type !== "Other") return null;
+  const name = customType?.trim() ?? "";
+  if (name.length < 3) throw new HttpError(400, "Please name the type of event (at least 3 characters)");
+  return name;
 }

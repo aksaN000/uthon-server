@@ -5,6 +5,7 @@ import { DISTRICTS } from "../data/districts.js";
 import { collections } from "../db.js";
 import type { EventDoc } from "../types.js";
 import { EVENT_TYPES } from "../types.js";
+import { escapeRegex } from "../validation.js";
 import { PUBLIC_EVENT } from "./events.js";
 
 const router = Router();
@@ -46,6 +47,7 @@ const nearbyQuery = z.object({
   lat: z.coerce.number().min(20).max(27),
   lng: z.coerce.number().min(87).max(93),
   type: z.enum(EVENT_TYPES),
+  customType: z.string().trim().max(40).optional(),
   date: z.coerce.date(),
   exclude: z.string().optional(),
 });
@@ -57,6 +59,9 @@ router.get("/events/nearby", async (req, res) => {
   const to = new Date(query.date.getTime() + NEARBY_DAYS * DAY);
 
   const filter: Filter<EventDoc> = { type: query.type, eventDate: { $gte: from, $lte: to } };
+  if (query.type === "Other" && query.customType) {
+    filter.customType = { $regex: `^${escapeRegex(query.customType)}$`, $options: "i" };
+  }
   if (query.exclude && /^[a-f\d]{24}$/i.test(query.exclude)) {
     filter._id = { $ne: new ObjectId(query.exclude) };
   }
