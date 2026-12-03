@@ -155,14 +155,43 @@ async function findDemoUser(email: string, fallbackName: string): Promise<UserIn
   return user ? { id: String(user._id), name: user.name ?? fallbackName, email, image: user.image ?? null } : null;
 }
 
+const LOCK_ID = "demo-refresh";
+const LOCK_MINUTES = 5;
+
+async function acquireLock() {
+  const locks = (await getDb()).collection<{ _id: string; until: Date }>("locks");
+  try {
+    await locks.updateOne(
+      { _id: LOCK_ID, until: { $lt: new Date() } },
+      { $set: { until: new Date(Date.now() + LOCK_MINUTES * 60 * 1000) } },
+      { upsert: true },
+    );
+    return true;
+  } catch (error) {
+    if ((error as { code?: number }).code === 11000) return false;
+    throw error;
+  }
+}
+
+async function releaseLock() {
+  await (await getDb()).collection<{ _id: string }>("locks").deleteOne({ _id: LOCK_ID });
+}
+
 export async function refreshDemoData() {
+  if (!(await acquireLock())) return { skipped: true, events: 0, signups: 0, demoAccounts: false };
+  try {
+    return await buildDemoData();
+  } finally {
+    await releaseLock();
+  }
+}
+
+async function buildDemoData() {
   const demoOrganiser = await findDemoUser("demo.organiser@uthon.app", "Tanvir Ahmed");
   const demoVolunteer = await findDemoUser("demo.volunteer@uthon.app", "Nusrat Jahan");
 
   const { events, participants } = await collections();
   const oldIds = await events.distinct("_id", { seed: true } as object);
-  await participants.deleteMany({ $or: [{ seed: true }, { eventId: { $in: oldIds } }] } as object);
-  await events.deleteMany({ seed: true } as object);
 
   const organiserFor = (o: Spec["organizer"]) => (o === "demo" ? (demoOrganiser ?? GROUPS[0]) : GROUPS[o]);
   const now = new Date();
@@ -200,7 +229,7 @@ export async function refreshDemoData() {
         status,
         plan: { travel: ["Bus", "Rickshaw", "Walking", "CNG", "Motorbike"][i % 5], leaveAt: `${String(Math.max(spec.hour - 1, 0)).padStart(2, "0")}:30` },
         statusAt: joinedAt,
-        confirmedAt: spec.inDays <= 2 && status === "going" && i % 2 === 0 ? now : null,
+        confirmedAt: spec.inDays <= 2 && status === "going" && i % 6 !== 5 ? now : null,
         checkedInAt: attended ? new Date(eventDate.getTime() + 10 * 60 * 1000) : null,
         attended,
         certificateCode: attended ? certificateCode() : null,
@@ -258,10 +287,20 @@ export async function refreshDemoData() {
     participantDocs.push(...list);
   }
 
-  await events.insertMany(eventDocs);
+  const newIds = eventDocs.map((event) => event._id!);
   if (participantDocs.length) await participants.insertMany(participantDocs);
+  try {
+    await events.insertMany(eventDocs);
+  } catch (error) {
+    await participants.deleteMany({ eventId: { $in: newIds } });
+    throw error;
+  }
+
+  await events.deleteMany({ _id: { $in: oldIds } });
+  await participants.deleteMany({ $or: [{ eventId: { $in: oldIds } }, { seed: true, eventId: { $nin: newIds } }] } as object);
 
   return {
+    skipped: false,
     events: eventDocs.length,
     signups: participantDocs.length,
     demoAccounts: Boolean(demoOrganiser && demoVolunteer),
