@@ -57,6 +57,11 @@ export const listQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).optional(),
 });
 
+export const pastQuerySchema = z.object({
+  type: z.enum(EVENT_TYPES).optional(),
+  limit: z.coerce.number().int().min(1).max(60).default(24),
+});
+
 export const joinSchema = z.object({
   travel: z.enum(TRAVEL_MODES, { message: "Tell us how you will get there" }),
   leaveAt: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Tell us what time you will leave"),

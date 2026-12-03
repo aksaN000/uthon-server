@@ -34,6 +34,12 @@ export type EventReport = {
   submittedAt: Date;
 };
 
+export type PhotoCredit = {
+  author: string;
+  license: string;
+  source: string;
+};
+
 export type EventDoc = {
   _id?: ObjectId;
   title: string;
@@ -54,8 +60,10 @@ export type EventDoc = {
   organizer: UserInfo;
   counts: { going: number; waitlisted: number; attended: number };
   report: EventReport | null;
+  photoCredits?: PhotoCredit[];
   createdAt: Date;
   updatedAt: Date;
+  seed?: boolean;
 };
 
 export type ParticipantStatus = "going" | "waitlisted" | "cancelled" | "released";

@@ -5,7 +5,7 @@ import { verifyToken } from "../middleware/auth.js";
 import { HttpError } from "../middleware/errors.js";
 import { confirmWindow, promoteWaitlist, releaseUnconfirmed } from "../services/seats.js";
 import type { EventDoc } from "../types.js";
-import { escapeRegex, eventSchema, eventUpdateSchema, listQuerySchema, toObjectId } from "../validation.js";
+import { escapeRegex, eventSchema, eventUpdateSchema, listQuerySchema, pastQuerySchema, toObjectId } from "../validation.js";
 import type { z } from "zod";
 
 const router = Router();
@@ -61,6 +61,66 @@ router.get("/upcoming", async (req, res) => {
     .limit(limit)
     .toArray();
   res.json(result);
+});
+
+router.get("/past", async (req, res) => {
+  const query = pastQuerySchema.parse(req.query);
+  const filter: Filter<EventDoc> = {
+    $expr: { $lt: [{ $add: ["$eventDate", { $multiply: ["$durationHours", 3600000] }] }, new Date()] },
+  };
+  if (query.type) filter.type = query.type;
+
+  const { events } = await collections();
+  const [list, [summary]] = await Promise.all([
+    events.find(filter, { projection: PUBLIC_EVENT }).sort({ eventDate: -1 }).limit(query.limit).toArray(),
+    events
+      .aggregate<{ totals: Record<string, number | string[]>[]; items: { _id: string; quantity: number }[] }>([
+        { $match: filter },
+        {
+          $facet: {
+            totals: [
+              {
+                $group: {
+                  _id: null,
+                  eventsHeld: { $sum: 1 },
+                  reportsPublished: { $sum: { $cond: [{ $ifNull: ["$report", false] }, 1, 0] } },
+                  peopleReached: { $sum: { $ifNull: ["$report.peopleReached", 0] } },
+                  signedUp: { $sum: "$counts.going" },
+                  checkedIn: { $sum: "$counts.attended" },
+                  verifiedHours: { $sum: { $multiply: ["$counts.attended", "$durationHours"] } },
+                  districts: { $addToSet: "$location.district" },
+                },
+              },
+            ],
+            items: [
+              { $match: { report: { $ne: null } } },
+              { $unwind: "$report.itemsDistributed" },
+              { $group: { _id: "$report.itemsDistributed.item", quantity: { $sum: "$report.itemsDistributed.quantity" } } },
+              { $sort: { quantity: -1 } },
+              { $limit: 6 },
+            ],
+          },
+        },
+      ])
+      .toArray(),
+  ]);
+
+  const totals = summary?.totals[0] ?? {};
+  const signedUp = Number(totals.signedUp ?? 0);
+  const checkedIn = Number(totals.checkedIn ?? 0);
+  res.json({
+    events: list,
+    summary: {
+      eventsHeld: Number(totals.eventsHeld ?? 0),
+      reportsPublished: Number(totals.reportsPublished ?? 0),
+      peopleReached: Number(totals.peopleReached ?? 0),
+      checkedIn,
+      attendanceRate: signedUp > 0 ? Math.round((checkedIn / signedUp) * 100) : null,
+      verifiedHours: Math.round(Number(totals.verifiedHours ?? 0)),
+      districts: Array.isArray(totals.districts) ? totals.districts.length : 0,
+      topItems: (summary?.items ?? []).map((item) => ({ item: item._id, quantity: item.quantity })),
+    },
+  });
 });
 
 router.get("/mine", verifyToken, async (req, res) => {
