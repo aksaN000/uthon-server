@@ -1,6 +1,7 @@
 import "dotenv/config";
 import cors from "cors";
 import express from "express";
+import { clientOrigins } from "./config.js";
 import { errorHandler, notFound } from "./middleware/errors.js";
 import attendanceRouter from "./routes/attendance.js";
 import coverageRouter from "./routes/coverage.js";
@@ -11,11 +12,7 @@ import statsRouter from "./routes/stats.js";
 
 const app = express();
 
-const allowedOrigins = (process.env.CLIENT_URL ?? "http://localhost:3000")
-  .split(",")
-  .map((origin) => origin.trim());
-
-app.use(cors({ origin: allowedOrigins }));
+app.use(cors({ origin: clientOrigins() }));
 app.use(express.json({ limit: "100kb" }));
 
 app.get("/", (_req, res) => {

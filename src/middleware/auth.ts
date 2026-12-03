@@ -1,5 +1,6 @@
 import type { NextFunction, Request, Response } from "express";
 import { createRemoteJWKSet, jwtVerify } from "jose";
+import { clientUrl } from "../config.js";
 import type { UserInfo } from "../types.js";
 
 declare global {
@@ -14,7 +15,7 @@ let jwks: ReturnType<typeof createRemoteJWKSet> | null = null;
 
 function getJwks() {
   if (!jwks) {
-    jwks = createRemoteJWKSet(new URL("/api/auth/jwks", process.env.CLIENT_URL));
+    jwks = createRemoteJWKSet(new URL("/api/auth/jwks", clientUrl()));
   }
   return jwks;
 }
@@ -27,7 +28,7 @@ export async function verifyToken(req: Request, res: Response, next: NextFunctio
   }
 
   try {
-    const issuer = process.env.CLIENT_URL;
+    const issuer = clientUrl();
     const { payload } = await jwtVerify(header.slice(7), getJwks(), { issuer, audience: issuer });
 
     if (typeof payload.email !== "string" || typeof payload.sub !== "string") {

@@ -1,11 +1,12 @@
 import { randomBytes } from "node:crypto";
 import { ObjectId } from "mongodb";
+import { clientUrl } from "../config.js";
 import { findDistrict } from "../data/districts.js";
 import { EVENT_PHOTOS } from "../data/event-photos.js";
 import { collections, getDb } from "../db.js";
 import type { EventDoc, EventType, ParticipantDoc, UserInfo } from "../types.js";
 
-const CLIENT_URL = process.env.CLIENT_URL ?? "http://localhost:3000";
+const CLIENT_URL = clientUrl();
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 const DHAKA_OFFSET = 6 * HOUR;
