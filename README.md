@@ -21,6 +21,7 @@ Users log in on the Next.js client with BetterAuth. The client gets a short-live
 |---|---|---|---|
 | GET | `/events` | public | Upcoming events with `search`, `type`, `division`, `district`, `sort` |
 | GET | `/events/upcoming?limit=6` | public | Nearest upcoming events, uses `.limit()` |
+| GET | `/events/past` | public | Ended events with `search`, `type`, `division`, `sort`, plus an impact summary |
 | GET | `/events/:id` | public | Event details (meeting point hidden) |
 | GET | `/events/:id/me` | JWT | Your status, waitlist position and meeting point |
 | GET | `/events/mine` | JWT | Events you organise |
@@ -36,7 +37,7 @@ Users log in on the Next.js client with BetterAuth. The client gets a short-live
 | GET | `/events/:id/attendees` | JWT, owner | Attendee list and no-show rate |
 | PATCH | `/events/:id/attendees/:participantId` | JWT, owner | Mark present or absent |
 | PUT | `/events/:id/report` | JWT, owner | Publish the impact report |
-| GET | `/events/nearby` | public | Similar events within 5 km and 7 days, plus uncovered districts |
+| GET | `/events/nearby` | public | Similar events within 5 km and 7 days (custom types matched by name), plus uncovered districts |
 | GET | `/coverage` | public | Upcoming events per district |
 | GET | `/organizers/:id` | public | Organiser profile and track record |
 | GET | `/me/impact` | JWT | Your verified hours, badges and certificates |
