@@ -2,7 +2,7 @@ import { MongoClient, type Db } from "mongodb";
 import type { EventDoc, ParticipantDoc } from "./types.js";
 
 let clientPromise: Promise<MongoClient> | null = null;
-let indexesReady = false;
+let indexesReady: Promise<unknown> | null = null;
 
 function getClient() {
   if (!clientPromise) {
@@ -13,20 +13,27 @@ function getClient() {
   return clientPromise;
 }
 
+function ensureIndexes(db: Db) {
+  const events = db.collection("events");
+  const participants = db.collection("participants");
+  return Promise.all([
+    events.createIndex({ eventDate: 1 }),
+    events.createIndex({ "organizer.id": 1 }),
+    events.createIndex({ "location.geo": "2dsphere" }),
+    participants.createIndex({ eventId: 1, "user.id": 1 }, { unique: true }),
+    participants.createIndex({ "user.id": 1 }),
+    participants.createIndex(
+      { certificateCode: 1 },
+      { unique: true, partialFilterExpression: { certificateCode: { $type: "string" } } },
+    ),
+  ]);
+}
+
 export async function getDb(): Promise<Db> {
   const client = await getClient();
   const db = client.db(process.env.DB_NAME ?? "uthon");
-
-  if (!indexesReady) {
-    indexesReady = true;
-    await Promise.all([
-      db.collection("events").createIndex({ eventDate: 1 }),
-      db.collection("events").createIndex({ "organizer.email": 1 }),
-      db.collection("participants").createIndex({ eventId: 1, "user.email": 1 }, { unique: true }),
-      db.collection("participants").createIndex({ "user.email": 1 }),
-    ]);
-  }
-
+  indexesReady ??= ensureIndexes(db);
+  await indexesReady;
   return db;
 }
 
@@ -36,4 +43,8 @@ export async function collections() {
     events: db.collection<EventDoc>("events"),
     participants: db.collection<ParticipantDoc>("participants"),
   };
+}
+
+export async function closeDb() {
+  if (clientPromise) await (await clientPromise).close();
 }

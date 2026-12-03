@@ -30,9 +30,12 @@ export async function verifyToken(req: Request, res: Response, next: NextFunctio
     const issuer = process.env.CLIENT_URL;
     const { payload } = await jwtVerify(header.slice(7), getJwks(), { issuer, audience: issuer });
 
-    if (typeof payload.email !== "string") throw new Error("Token has no email");
+    if (typeof payload.email !== "string" || typeof payload.sub !== "string") {
+      throw new Error("Token is missing user details");
+    }
 
     req.user = {
+      id: payload.sub,
       email: payload.email,
       name: typeof payload.name === "string" ? payload.name : payload.email,
       image: typeof payload.image === "string" ? payload.image : null,
