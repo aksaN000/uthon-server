@@ -1,9 +1,9 @@
-import { randomBytes } from "node:crypto";
 import { Router } from "express";
 import { jwtVerify, SignJWT } from "jose";
 import { collections } from "../db.js";
 import { verifyToken } from "../middleware/auth.js";
 import { HttpError } from "../middleware/errors.js";
+import { newCertificateCode } from "../services/certificates.js";
 import type { EventDoc } from "../types.js";
 import { reportSchema, toObjectId } from "../validation.js";
 import { findOwnEvent } from "./events.js";
@@ -22,11 +22,6 @@ function checkInOpen(event: EventDoc) {
   const start = event.eventDate.getTime();
   const now = Date.now();
   return now >= start - 2 * HOUR && now <= start + (event.durationHours + 3) * HOUR;
-}
-
-function newCertificateCode() {
-  const hex = randomBytes(6).toString("hex").toUpperCase();
-  return `UTH-${hex.slice(0, 4)}-${hex.slice(4, 8)}-${hex.slice(8)}`;
 }
 
 async function markAttended(eventId: EventDoc["_id"], participantFilter: object, attended: boolean) {
