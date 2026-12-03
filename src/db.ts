@@ -15,7 +15,7 @@ function getClient() {
 
 export async function getDb(): Promise<Db> {
   const client = await getClient();
-  const db = client.db(process.env.DB_NAME ?? "ekota");
+  const db = client.db(process.env.DB_NAME ?? "uthon");
 
   if (!indexesReady) {
     indexesReady = true;

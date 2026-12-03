@@ -1,7 +1,7 @@
 {
-  "name": "ekota-server",
+  "name": "uthon-server",
   "version": "1.0.0",
-  "description": "REST API for Ekota, a community service events platform",
+  "description": "REST API for Uthon, a community service events platform",
   "main": "dist/index.js",
   "scripts": {
     "dev": "tsx watch src/index.ts",

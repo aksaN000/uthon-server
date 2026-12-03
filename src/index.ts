@@ -16,7 +16,7 @@ app.use(cors({ origin: allowedOrigins }));
 app.use(express.json({ limit: "100kb" }));
 
 app.get("/", (_req, res) => {
-  res.json({ name: "Ekota API", status: "running" });
+  res.json({ name: "Uthon API", status: "running" });
 });
 
 app.use("/events", eventsRouter);
@@ -28,7 +28,7 @@ app.use(errorHandler);
 
 if (!process.env.VERCEL) {
   const port = Number(process.env.PORT ?? 5000);
-  app.listen(port, () => console.log(`Ekota API running on http://localhost:${port}`));
+  app.listen(port, () => console.log(`Uthon API running on http://localhost:${port}`));
 }
 
 export default app;
