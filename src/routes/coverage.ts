@@ -21,10 +21,11 @@ function distanceKm(lat1: number, lng1: number, lat2: number, lng2: number) {
   return 6371 * 2 * Math.asin(Math.sqrt(a));
 }
 
-async function upcomingCountsByDistrict(type?: string, until?: Date) {
+async function upcomingCountsByDistrict(type?: string, until?: Date, customType?: string) {
   const { events } = await collections();
   const match: Filter<EventDoc> = { eventDate: { $gte: new Date(), ...(until ? { $lte: until } : {}) } };
   if (type) match.type = type as EventDoc["type"];
+  if (type === "Other" && customType) match.customType = { $regex: `^${escapeRegex(customType)}$`, $options: "i" };
 
   const rows = await events
     .aggregate<{ _id: { district: string; type: string }; count: number }>([
@@ -82,7 +83,7 @@ router.get("/events/nearby", async (req, res) => {
     ])
     .toArray();
 
-  const counts = await upcomingCountsByDistrict(query.type);
+  const counts = await upcomingCountsByDistrict(query.type, undefined, query.customType);
   const suggestions = DISTRICTS.filter((d) => !counts.has(d.name))
     .map((d) => ({ ...d, distanceKm: Math.round(distanceKm(query.lat, query.lng, d.lat, d.lng)) }))
     .sort((a, b) => a.distanceKm - b.distanceKm)

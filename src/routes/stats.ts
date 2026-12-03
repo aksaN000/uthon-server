@@ -42,7 +42,7 @@ router.get("/organizers/:id", async (req, res) => {
   if (list.length === 0) throw new HttpError(404, "Organiser not found");
 
   const now = Date.now();
-  const past = list.filter((e) => e.eventDate.getTime() < now);
+  const past = list.filter((e) => e.eventDate.getTime() + e.durationHours * 3600e3 <= now);
   const going = past.reduce((sum, e) => sum + e.counts.going, 0);
   const attended = past.reduce((sum, e) => sum + e.counts.attended, 0);
   const firstEvent = list.reduce((min, e) => (e.createdAt < min ? e.createdAt : min), list[0].createdAt);
@@ -86,7 +86,8 @@ router.get("/me/impact", verifyToken, async (req, res) => {
   const stats: ImpactStats = { eventsAttended: attended.length, verifiedHours: 0, hoursByType: {} };
   for (const item of attended) {
     stats.verifiedHours += item.event.durationHours;
-    stats.hoursByType[item.event.type] = (stats.hoursByType[item.event.type] ?? 0) + item.event.durationHours;
+    const cause = item.event.type === "Other" && item.event.customType ? item.event.customType : item.event.type;
+    stats.hoursByType[cause] = (stats.hoursByType[cause] ?? 0) + item.event.durationHours;
   }
 
   res.json({
