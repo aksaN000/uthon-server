@@ -19,6 +19,7 @@ const COVER_SLUGS: Record<EventType, string> = {
   "Health Camp": "health-camp",
   Education: "education",
   "Blood Donation Camp": "blood-donation-camp",
+  Other: "other",
 };
 
 const slugify = (title: string) => title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
@@ -57,6 +58,7 @@ const VOLUNTEERS: UserInfo[] = VOLUNTEER_NAMES.map((name, i) => ({
 type Spec = {
   title: string;
   type: EventType;
+  customType?: string;
   district: string;
   area: string;
   lat: number;
@@ -105,6 +107,11 @@ const UPCOMING: Spec[] = [
   { title: "Cox's Bazar beach cleanup", type: "Cleanup", district: "Cox's Bazar", area: "Laboni point", lat: 21.4272, lng: 92.0058, inDays: 25, hour: 7, durationHours: 3, capacity: 60, joined: 11, organizer: 2, description: "Cleaning the main beach with local surf club members.", meetingPoint: "Laboni beach point", items: ["Hat", "Water bottle"] },
   { title: "Narayanganj canal cleanup", type: "Cleanup", district: "Narayanganj", area: "Shitalakshya bank", lat: 23.6238, lng: 90.5, inDays: 12, hour: 8, durationHours: 3, capacity: 30, joined: 8, organizer: 1, description: "Clearing plastic from a blocked canal that floods homes every monsoon.", meetingPoint: "Narayanganj launch terminal", items: ["Boots or closed shoes"] },
 ];
+
+UPCOMING.push(
+  { title: "Stray dog vaccination day in Mohammadpur", type: "Other", customType: "Animal Welfare", district: "Dhaka", area: "Mohammadpur", lat: 23.7586, lng: 90.3615, inDays: 8, hour: 9, durationHours: 4, capacity: 15, joined: 6, organizer: 0, description: "Vets will vaccinate street dogs against rabies and mark them with a collar. Volunteers help gently guide the dogs, keep records and talk to shopkeepers who feed them. No experience needed, but you should be comfortable around dogs.", meetingPoint: "Mohammadpur town hall market, south gate", items: ["Closed shoes", "Water bottle"] },
+  { title: "Afternoon visit to an elderly care home", type: "Other", customType: "Elderly Care", district: "Gazipur", area: "Bishia, Kaliakair", lat: 24.0607, lng: 90.2397, inDays: 11, hour: 14, durationHours: 3, capacity: 12, joined: 5, organizer: 5, description: "An afternoon of conversation, reading newspapers aloud, songs and tea with residents of an elderly care home. Many residents rarely get visitors, so the most useful thing you can bring is time and patience.", meetingPoint: "Care home main gate, Bishia", items: ["Newspapers or old photos to talk about (optional)"] },
+);
 
 UPCOMING.push({ title: "Community kitchen at Tejgaon", type: "Food Distribution", district: "Dhaka", area: "Tejgaon", lat: 23.7639, lng: 90.3925, inDays: 0, hour: 14, startsSoon: true, durationHours: 3, capacity: 25, joined: 14, organizer: "demo", description: "Cooking and serving a hot meal for 300 people at the Tejgaon rail colony. This event starts soon, so the organiser can open the live QR check-in screen.", meetingPoint: "Tejgaon rail colony field", items: ["Apron", "Water bottle"] });
 
@@ -227,6 +234,7 @@ export async function refreshDemoData() {
       title: spec.title,
       description: spec.description,
       type: spec.type,
+      customType: spec.customType ?? null,
       thumbnail: thumbnailFor(spec.type, slug),
       location: {
         division: district.division,
