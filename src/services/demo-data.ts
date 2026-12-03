@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { ObjectId } from "mongodb";
 import { findDistrict } from "../data/districts.js";
+import { EVENT_PHOTOS } from "../data/event-photos.js";
 import { collections, getDb } from "../db.js";
 import type { EventDoc, EventType, ParticipantDoc, UserInfo } from "../types.js";
 
@@ -8,13 +9,6 @@ const CLIENT_URL = process.env.CLIENT_URL ?? "http://localhost:3000";
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 const DHAKA_OFFSET = 6 * HOUR;
-
-const PHOTOS: Partial<Record<EventType, string[]>> = {
-  Cleanup: ["/photos/lets-do-it-cleanup.jpg", "/photos/st-martins-cleanup.jpg"],
-  Plantation: ["/photos/plantation-rally.jpg", "/photos/new-trees.jpg"],
-  "Flood Relief": ["/photos/feni-flood.jpg"],
-  "Food Distribution": ["/photos/water-for-rickshaw-pullers.jpg"],
-};
 
 const COVER_SLUGS: Record<EventType, string> = {
   "Winter Clothes": "winter-clothes",
@@ -27,10 +21,11 @@ const COVER_SLUGS: Record<EventType, string> = {
   "Blood Donation Camp": "blood-donation-camp",
 };
 
-function thumbnailFor(type: EventType, index: number) {
-  const photos = PHOTOS[type];
-  const path = photos ? photos[index % photos.length] : `/covers/${COVER_SLUGS[type]}.svg`;
-  return `${CLIENT_URL}${path}`;
+const slugify = (title: string) => title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+const photoUrl = (key: string) => `${CLIENT_URL}/photos/events/${key}.jpg`;
+
+function thumbnailFor(type: EventType, slug: string) {
+  return EVENT_PHOTOS[slug] ? photoUrl(slug) : `${CLIENT_URL}/covers/${COVER_SLUGS[type]}.svg`;
 }
 
 const GROUPS: UserInfo[] = [
@@ -40,6 +35,8 @@ const GROUPS: UserInfo[] = [
   { id: "seed-org-sylhet", name: "Sylhet Rising", email: "sylhet.rising@example.org" },
   { id: "seed-org-rajshahi", name: "Rajshahi Green Hands", email: "green.hands@example.org" },
   { id: "seed-org-du", name: "Campus Care Club", email: "campus.care@example.org" },
+  { id: "seed-org-teesta", name: "Teesta Char Volunteers", email: "teesta.char@example.org" },
+  { id: "seed-org-coast", name: "Coastal Green Bangladesh", email: "coastal.green@example.org" },
 ];
 
 const VOLUNTEER_NAMES = [
@@ -107,13 +104,21 @@ const UPCOMING: Spec[] = [
 
 UPCOMING.push({ title: "Community kitchen at Tejgaon", type: "Food Distribution", district: "Dhaka", area: "Tejgaon", lat: 23.7639, lng: 90.3925, inDays: 0, hour: 14, startsSoon: true, durationHours: 3, capacity: 25, joined: 14, organizer: "demo", description: "Cooking and serving a hot meal for 300 people at the Tejgaon rail colony. This event starts soon, so the organiser can open the live QR check-in screen.", meetingPoint: "Tejgaon rail colony field", items: ["Apron", "Water bottle"] });
 
-const PAST: (Spec & { attendedRatio: number; report?: EventDoc["report"] })[] = [
-  { title: "Mirpur 12 winter clothes drive", type: "Winter Clothes", district: "Dhaka", area: "Mirpur 12", lat: 23.8282, lng: 90.3642, inDays: -20, hour: 9, durationHours: 3, capacity: 25, joined: 22, organizer: "demo", attendedRatio: 0.8, description: "Distribution of winter clothes to families in Mirpur 12.", meetingPoint: "Mirpur 12 bus stand", items: ["Water bottle"], report: { itemsDistributed: [{ item: "Sweaters", quantity: 260 }, { item: "Blankets", quantity: 140 }], peopleReached: 310, volunteersPresent: 0, notes: "All listed households were reached. Elderly residents were served first, and leftover sweaters went to the local school.", photos: [], photoConsent: false, submittedAt: new Date() } },
-  { title: "Dhanmondi lake cleanup", type: "Cleanup", district: "Dhaka", area: "Dhanmondi", lat: 23.7461, lng: 90.3742, inDays: -12, hour: 7, durationHours: 2, capacity: null, joined: 18, organizer: "demo", attendedRatio: 0.75, description: "Morning cleanup around the lake.", meetingPoint: "Rabindra Sarobar stage", items: [], report: { itemsDistributed: [{ item: "Bags of rubbish collected", quantity: 64 }], peopleReached: 0, volunteersPresent: 0, notes: "64 bags collected, mostly single-use plastic and food wrappers.", photos: [], photoConsent: false, submittedAt: new Date() } },
-  { title: "Rajshahi sapling drive", type: "Plantation", district: "Rajshahi", area: "Padma riverbank", lat: 24.3636, lng: 88.6241, inDays: -30, hour: 8, durationHours: 3, capacity: 30, joined: 26, organizer: 4, attendedRatio: 0.85, description: "Planting along the embankment.", meetingPoint: "T-Badh", items: [], report: { itemsDistributed: [{ item: "Saplings planted", quantity: 320 }], peopleReached: 0, volunteersPresent: 0, notes: "320 saplings planted. Volunteers adopted trees for monthly check-ups.", photos: [], photoConsent: false, submittedAt: new Date() } },
-  { title: "Farmgate lunch packs", type: "Food Distribution", district: "Dhaka", area: "Farmgate", lat: 23.7577, lng: 90.3897, inDays: -8, hour: 13, durationHours: 2, capacity: 20, joined: 19, organizer: 5, attendedRatio: 0.6, description: "Lunch packs for day labourers.", meetingPoint: "Farmgate foot over-bridge", items: [] },
-  { title: "Sylhet reading circle", type: "Education", district: "Sylhet", area: "Zindabazar", lat: 24.8965, lng: 91.8687, inDays: -15, hour: 10, durationHours: 2, capacity: 12, joined: 10, organizer: 3, attendedRatio: 0.9, description: "Reading with children.", meetingPoint: "Zindabazar library", items: [], report: { itemsDistributed: [{ item: "Books donated", quantity: 45 }], peopleReached: 38, volunteersPresent: 0, notes: "38 children joined; 45 books were added to the library.", photos: [], photoConsent: false, submittedAt: new Date() } },
-  { title: "Old Dhaka health camp", type: "Health Camp", district: "Dhaka", area: "Lalbagh", lat: 23.7189, lng: 90.3882, inDays: -25, hour: 9, durationHours: 5, capacity: 15, joined: 15, organizer: 0, attendedRatio: 0.7, description: "Free check-ups in Lalbagh.", meetingPoint: "Lalbagh fort gate", items: [] },
+type ReportSpec = { items: [string, number][]; peopleReached: number; notes: string };
+
+const PAST: (Spec & { attendedRatio: number; report?: ReportSpec })[] = [
+  { title: "Rangpur blanket drive", type: "Winter Clothes", district: "Rangpur", area: "Rangpur railway station", lat: 25.765, lng: 89.24, inDays: -5, hour: 19, durationHours: 3, capacity: 30, joined: 28, organizer: 6, attendedRatio: 0.86, description: "The first cold wave reached the north early this year. We handed out blankets to people sleeping around Rangpur railway station and the bus stands nearby, working in teams of four with a list made the day before by local volunteers.", meetingPoint: "Rangpur railway station, platform 1", items: ["Warm jacket", "Torch"], report: { items: [["Blankets", 420], ["Woollen caps", 300], ["Socks (pairs)", 300]], peopleReached: 420, notes: "We reached every person on the list plus 38 more we met on the night. Rickshaw pullers at the Jahaj company crossing asked for another round, so a second night is being planned." } },
+  { title: "Farmgate lunch packs", type: "Food Distribution", district: "Dhaka", area: "Farmgate", lat: 23.7577, lng: 90.3897, inDays: -8, hour: 13, durationHours: 2, capacity: 20, joined: 19, organizer: 5, attendedRatio: 0.63, description: "Lunch packs and cold water for day labourers and rickshaw pullers around Farmgate and Karwan Bazar during a hot week.", meetingPoint: "Farmgate foot over-bridge", items: ["Cap", "Water bottle"] },
+  { title: "Dhanmondi lake cleanup", type: "Cleanup", district: "Dhaka", area: "Dhanmondi", lat: 23.7461, lng: 90.3742, inDays: -12, hour: 7, durationHours: 2, capacity: null, joined: 34, organizer: "demo", attendedRatio: 0.76, description: "A two-hour morning cleanup along the walking track and the water's edge of Dhanmondi lake, finished before the morning crowd arrived. Gloves, sacks and grabbers were provided.", meetingPoint: "Rabindra Sarobar stage", items: ["Closed shoes", "Cap"], report: { items: [["Sacks of rubbish collected", 64], ["Kg of plastic sent for recycling", 180]], peopleReached: 0, notes: "Most of what we collected was single-use plastic, food wrappers and bottles. The plastic went to a recycler in Hazaribagh. We have asked the park authority for two more bins near the stage." } },
+  { title: "Sylhet reading circle", type: "Education", district: "Sylhet", area: "Zindabazar", lat: 24.8965, lng: 91.8687, inDays: -15, hour: 10, durationHours: 2, capacity: 12, joined: 11, organizer: 3, attendedRatio: 0.9, description: "A Saturday reading and storytelling morning with children from tea-garden and day-labourer families, held at a community library in Zindabazar.", meetingPoint: "Zindabazar community library", items: ["A children's book to donate (optional)"], report: { items: [["Books donated to the library", 45], ["Reading kits handed out", 38]], peopleReached: 38, notes: "38 children joined, more than we expected. The library has agreed to host the circle every second Saturday, and two volunteers will lead it." } },
+  { title: "Chattogram blood donation drive", type: "Blood Donation Camp", district: "Chattogram", area: "Chawkbazar", lat: 22.3601, lng: 91.838, inDays: -18, hour: 10, durationHours: 5, capacity: 30, joined: 30, organizer: 2, attendedRatio: 0.83, description: "A voluntary blood donation drive with a partner hospital blood bank. Volunteers ran registration, the waiting area and refreshments, while hospital staff handled screening and collection.", meetingPoint: "Chawkbazar, beside the college gate", items: ["National ID", "Light breakfast before donating"], report: { items: [["Bags of blood collected", 74], ["Donors screened", 96]], peopleReached: 96, notes: "74 bags were collected, 21 of them from first-time donors. Donors who were turned away at screening were given a date to come back." } },
+  { title: "Mirpur 12 winter clothes drive", type: "Winter Clothes", district: "Dhaka", area: "Mirpur 12", lat: 23.8282, lng: 90.3642, inDays: -20, hour: 9, durationHours: 3, capacity: 25, joined: 24, organizer: "demo", attendedRatio: 0.8, description: "Distribution of warm clothes to families in the settlements behind Mirpur 12 bus stand. Households were listed in advance with community leaders so nobody was missed and nobody received twice.", meetingPoint: "Mirpur 12 bus stand", items: ["Water bottle", "Mask"], report: { items: [["Sweaters", 260], ["Blankets", 140], ["Children's jackets", 85]], peopleReached: 310, notes: "All listed households were reached. Elderly residents were served first, and the leftover sweaters went to the local primary school." } },
+  { title: "Old Dhaka health camp", type: "Health Camp", district: "Dhaka", area: "Lalbagh", lat: 23.7189, lng: 90.3882, inDays: -25, hour: 9, durationHours: 5, capacity: 15, joined: 15, organizer: 0, attendedRatio: 0.73, description: "Free check-ups for blood pressure, blood sugar and general health in Lalbagh, run with doctors from a medical college. Volunteers handled registration, the queue and medicine packing.", meetingPoint: "Lalbagh fort gate", items: ["Mask"], report: { items: [["Patients checked", 212], ["Medicine packs given", 160], ["Referrals to hospital", 14]], peopleReached: 212, notes: "Two cases of very high blood pressure were sent straight to hospital with a volunteer. The women-only queue in the afternoon worked well and will be repeated." } },
+  { title: "Gaibandha char school book drive", type: "Education", district: "Gaibandha", area: "Fulchhari char", lat: 25.195, lng: 89.63, inDays: -28, hour: 9, durationHours: 6, capacity: 12, joined: 9, organizer: 6, attendedRatio: 0.78, description: "A boat trip to two primary schools on the Brahmaputra chars of Fulchhari to deliver books, notebooks and school bags.", meetingPoint: "Fulchhari ghat", items: ["Water bottle", "Sandals"] },
+  { title: "Rajshahi sapling drive", type: "Plantation", district: "Rajshahi", area: "Padma riverbank", lat: 24.3636, lng: 88.6241, inDays: -30, hour: 8, durationHours: 3, capacity: 30, joined: 29, organizer: 4, attendedRatio: 0.86, description: "Planting native saplings along the Padma embankment near T-Badh. Each volunteer adopted five trees to water and check on every month.", meetingPoint: "T-Badh, Rajshahi", items: ["Cap", "Water bottle"], report: { items: [["Saplings planted", 320], ["Tree guards fitted", 120]], peopleReached: 0, notes: "320 saplings of mahogany, neem and jarul were planted. A month later, 292 are still alive, a survival rate of 91%." } },
+  { title: "Kuakata beach cleanup", type: "Cleanup", district: "Patuakhali", area: "Kuakata", lat: 21.83, lng: 90.13, inDays: -36, hour: 7, durationHours: 3, capacity: 40, joined: 37, organizer: 7, attendedRatio: 0.81, description: "Clearing plastic and fishing waste from three kilometres of Kuakata beach with local school students and hotel staff.", meetingPoint: "Kuakata zero point", items: ["Hat", "Sunscreen", "Water bottle"], report: { items: [["Kg of waste collected", 640], ["Kg of fishing net removed", 95]], peopleReached: 0, notes: "Most of the waste was plastic bottles and old fishing net. The upazila office has agreed to collect the sorted waste every week." } },
+  { title: "Feni flood recovery kits", type: "Flood Relief", district: "Feni", area: "Fulgazi", lat: 23.135, lng: 91.437, inDays: -44, hour: 9, durationHours: 6, capacity: 30, joined: 30, organizer: 2, attendedRatio: 0.9, description: "Recovery kits for families in the inner villages of Fulgazi that were missed during the floods. Routes were planned with local guides so the kits went past the main road.", meetingPoint: "Fulgazi upazila parishad", items: ["Sandals", "Raincoat"], report: { items: [["Recovery kits", 350], ["Water purification tablets", 7000], ["Oral saline packs", 1400]], peopleReached: 1400, notes: "350 families in six villages received kits, 220 of them more than 3 km from the main road. Each kit had rice, lentils, oil, water purification tablets and oral saline." } },
+  { title: "Shyamnagar mangrove planting", type: "Plantation", district: "Satkhira", area: "Shyamnagar", lat: 22.3317, lng: 89.1036, inDays: -52, hour: 8, durationHours: 4, capacity: 25, joined: 25, organizer: 7, attendedRatio: 0.88, description: "Planting mangrove saplings on an eroded embankment at the edge of the Sundarbans, with families from the village who will look after them.", meetingPoint: "Munshiganj bazar", items: ["Boots or sandals", "Cap"], report: { items: [["Mangrove saplings planted", 1200]], peopleReached: 60, notes: "1,200 keora and baen saplings were planted along 600 metres of embankment. Twelve local families are paid a small amount to guard them for the first year." } },
 ];
 
 const certificateCode = () => {
@@ -193,14 +198,30 @@ export async function refreshDemoData() {
 
     const goingCount = list.filter((p) => p.status === "going").length;
     const attended = list.filter((p) => p.attended).length;
-    const report = "report" in spec && spec.report ? { ...spec.report, volunteersPresent: attended } : null;
+    const slug = slugify(spec.title);
+    const reportPhotos = "report" in spec && spec.report ? [`${slug}-report-1`, `${slug}-report-2`].filter((key) => EVENT_PHOTOS[key]) : [];
+    const report: EventDoc["report"] =
+      "report" in spec && spec.report
+        ? {
+            itemsDistributed: spec.report.items.map(([item, quantity]) => ({ item, quantity })),
+            peopleReached: spec.report.peopleReached,
+            volunteersPresent: attended,
+            notes: spec.report.notes,
+            photos: reportPhotos.map(photoUrl),
+            photoConsent: reportPhotos.length > 0,
+            submittedAt: new Date(eventDate.getTime() + (spec.durationHours + 20) * HOUR),
+          }
+        : null;
+    const photoCredits = [slug, ...reportPhotos]
+      .filter((key) => EVENT_PHOTOS[key])
+      .map((key) => ({ author: EVENT_PHOTOS[key].author, license: EVENT_PHOTOS[key].license, source: EVENT_PHOTOS[key].source }));
 
     eventDocs.push({
       _id: eventId,
       title: spec.title,
       description: spec.description,
       type: spec.type,
-      thumbnail: thumbnailFor(spec.type, index),
+      thumbnail: thumbnailFor(spec.type, slug),
       location: {
         division: district.division,
         district: district.name,
@@ -215,6 +236,7 @@ export async function refreshDemoData() {
       organizer: organiserFor(spec.organizer),
       counts: { going: goingCount, waitlisted: list.length - goingCount, attended },
       report,
+      photoCredits,
       createdAt: new Date(eventDate.getTime() - 14 * DAY),
       updatedAt: now,
       seed: true,
