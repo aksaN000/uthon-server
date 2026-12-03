@@ -70,7 +70,14 @@ router.post("/events/:id/check-in", verifyToken, async (req, res) => {
     throw new HttpError(400, "This check-in code has expired. Please scan the QR code on the organiser's screen again");
   }
 
-  const { participants } = await collections();
+  const { events, participants } = await collections();
+  const event = await events.findOne({ _id: eventId }, { projection: { "organizer.id": 1 } });
+  if (!event) throw new HttpError(404, "Event not found");
+  if (event.organizer.id === req.user!.id) {
+    res.json({ organiser: true, message: "You're the organiser of this event" });
+    return;
+  }
+
   const participant = await participants.findOne({ eventId, "user.id": req.user!.id });
   if (!participant || participant.status !== "going") {
     const reasons: Record<string, string> = {
