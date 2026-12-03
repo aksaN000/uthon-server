@@ -130,6 +130,7 @@ router.get("/joined", verifyToken, async (req, res) => {
             _id: 1,
             title: 1,
             type: 1,
+            customType: 1,
             thumbnail: 1,
             location: 1,
             eventDate: 1,
