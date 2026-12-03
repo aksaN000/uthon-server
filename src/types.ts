@@ -1,22 +1,37 @@
 import type { ObjectId } from "mongodb";
 
 export const EVENT_TYPES = [
+  "Winter Clothes",
+  "Food Distribution",
+  "Flood Relief",
   "Cleanup",
   "Plantation",
-  "Donation",
-  "Blood Drive",
-  "Food Distribution",
-  "Education",
   "Health Camp",
-  "Relief",
+  "Education",
+  "Blood Donation Camp",
 ] as const;
+
+export const TRAVEL_MODES = ["Walking", "Rickshaw", "Bus", "CNG", "Car", "Motorbike", "Bicycle"] as const;
 
 export type EventType = (typeof EVENT_TYPES)[number];
 
 export type UserInfo = {
+  id: string;
   name: string;
   email: string;
   image?: string | null;
+};
+
+export type GeoPoint = { type: "Point"; coordinates: [number, number] };
+
+export type EventReport = {
+  itemsDistributed: { item: string; quantity: number }[];
+  peopleReached: number;
+  volunteersPresent: number;
+  notes: string;
+  photos: string[];
+  photoConsent: boolean;
+  submittedAt: Date;
 };
 
 export type EventDoc = {
@@ -25,18 +40,36 @@ export type EventDoc = {
   description: string;
   type: EventType;
   thumbnail: string;
-  location: { area: string; city: string };
+  location: {
+    division: string;
+    district: string;
+    area: string;
+    meetingPoint: string;
+    geo: GeoPoint;
+  };
   eventDate: Date;
-  capacity?: number | null;
+  durationHours: number;
+  capacity: number | null;
+  itemsToBring: string[];
   organizer: UserInfo;
-  participantsCount: number;
+  counts: { going: number; waitlisted: number; attended: number };
+  report: EventReport | null;
   createdAt: Date;
   updatedAt: Date;
 };
+
+export type ParticipantStatus = "going" | "waitlisted" | "cancelled" | "released";
 
 export type ParticipantDoc = {
   _id?: ObjectId;
   eventId: ObjectId;
   user: UserInfo;
+  status: ParticipantStatus;
+  plan: { travel: string; leaveAt: string };
+  statusAt: Date;
+  confirmedAt: Date | null;
+  checkedInAt: Date | null;
+  attended: boolean;
+  certificateCode: string | null;
   joinedAt: Date;
 };
