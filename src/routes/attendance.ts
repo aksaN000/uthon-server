@@ -73,7 +73,17 @@ router.post("/events/:id/check-in", verifyToken, async (req, res) => {
   const { participants } = await collections();
   const participant = await participants.findOne({ eventId, "user.id": req.user!.id });
   if (!participant || participant.status !== "going") {
-    throw new HttpError(403, "You need a confirmed spot at this event to check in");
+    const reasons: Record<string, string> = {
+      waitlisted: "You are on the waitlist for this event, so you do not have a spot to check in with yet",
+      cancelled: "You left this event, so you no longer have a spot to check in with",
+      released: "Your spot was released because it was not confirmed in time, so you cannot check in",
+    };
+    throw new HttpError(
+      403,
+      participant
+        ? reasons[participant.status] ?? "You do not have a spot at this event"
+        : "You have not joined this event. Only volunteers who joined it can check in",
+    );
   }
   if (participant.attended) {
     res.json({ message: "You are already checked in", certificateCode: participant.certificateCode });
