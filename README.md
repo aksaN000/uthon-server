@@ -72,6 +72,6 @@ Environment variables:
 
 ## Sample events
 
-`npm run seed` adds sample events across Bangladesh (run the client's `npm run demo-users` first so the demo accounts exist). Every sample event is stored with `seed: true`, so a refresh never touches events created by real users.
+`npm run seed` adds sample events across Bangladesh (run the client's `npm run demo-users` first so the demo accounts exist). Every sample event is stored with `seed: true`, so a refresh never touches events created by real users. Sign-ups on sample events, including real users' check-ins and certificates, are removed with them.
 
-In production, a Vercel cron job (`vercel.json`) calls `GET /cron/refresh-demo` every day at 3:00 am Bangladesh time with `Authorization: Bearer <CRON_SECRET>`. The refresh deletes the old sample events and their sign-ups and builds a fresh set relative to that day, so the site always has upcoming events, past events with impact reports, and one event at 2:00 pm for trying QR check-in.
+In production, a Vercel cron job (`vercel.json`) calls `GET /cron/refresh-demo` every day at 3:00 am Bangladesh time with `Authorization: Bearer <CRON_SECRET>`. The refresh takes a lock so two runs cannot overlap, inserts a fresh set relative to that day and only then deletes the old sample events and their sign-ups, so the site always has upcoming events, past events with impact reports, and one event at 2:00 pm for trying QR check-in.
