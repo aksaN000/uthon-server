@@ -2,6 +2,8 @@ import "dotenv/config";
 import cors from "cors";
 import express from "express";
 import { errorHandler, notFound } from "./middleware/errors.js";
+import attendanceRouter from "./routes/attendance.js";
+import coverageRouter from "./routes/coverage.js";
 import eventsRouter from "./routes/events.js";
 import participationRouter from "./routes/participation.js";
 import statsRouter from "./routes/stats.js";
@@ -19,8 +21,10 @@ app.get("/", (_req, res) => {
   res.json({ name: "Uthon API", status: "running" });
 });
 
+app.use(coverageRouter);
 app.use("/events", eventsRouter);
 app.use(participationRouter);
+app.use(attendanceRouter);
 app.use(statsRouter);
 
 app.use(notFound);
