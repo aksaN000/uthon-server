@@ -43,6 +43,10 @@ const VOLUNTEER_NAMES = [
   "Arif Hossain", "Sadia Islam", "Rafiq Uddin", "Farhana Akter", "Mehedi Hasan", "Tasnim Rahman", "Nafis Chowdhury",
   "Jannatul Ferdous", "Imran Kabir", "Sumaiya Khan", "Rakib Hasan", "Lamia Sultana", "Tanzil Ahmed", "Mithila Das",
   "Shuvo Saha", "Anika Tabassum", "Zubair Alam", "Priya Barua", "Sabbir Rahman", "Nabila Haque",
+  "Tahmid Islam", "Rumana Akhter", "Fahim Shahriar", "Sharmin Sultana", "Ashik Mahmud", "Nusaiba Karim", "Joy Sarker",
+  "Mahbuba Rahman", "Ridwan Hossain", "Tanjila Ahmed", "Sajid Hasan", "Ayesha Siddika", "Raihan Kabir", "Moumita Paul",
+  "Fardin Ahmed", "Israt Jahan", "Shakil Mia", "Tania Begum", "Naimur Rahman", "Sanjida Haque", "Arnob Dey",
+  "Ruksana Parvin", "Habibur Rahman", "Lubna Yasmin", "Emon Chowdhury",
 ];
 const VOLUNTEERS: UserInfo[] = VOLUNTEER_NAMES.map((name, i) => ({
   id: `seed-vol-${i + 1}`,
@@ -174,10 +178,12 @@ export async function refreshDemoData() {
     const pool = [...VOLUNTEERS].sort(() => Math.random() - 0.5);
     const volunteerJoins = demoVolunteer && (spec.past ? index % 2 === 0 : [0, 1, 9, 12, 13, 23].includes(index));
 
-    for (let i = 0; i < going + waitlisted; i++) {
-      const isDemo = volunteerJoins && i === (spec.title.startsWith("Blanket distribution in Pallabi") ? going : 0);
-      const user = isDemo ? demoVolunteer! : pool[i % pool.length];
-      if (!isDemo && list.some((p) => p.user.id === user.id)) continue;
+    const users = pool.slice(0, going + waitlisted);
+    const demoIndex = volunteerJoins ? (spec.title.startsWith("Blanket distribution in Pallabi") ? going : 0) : -1;
+    if (demoIndex >= 0 && demoIndex < users.length) users[demoIndex] = demoVolunteer!;
+
+    for (const [i, user] of users.entries()) {
+      const isDemo = i === demoIndex;
       const status = i < going ? "going" : "waitlisted";
       const attended = spec.past && status === "going" && (isDemo || i < attendedCount);
       const joinedAt = new Date(eventDate.getTime() - (10 - (i % 7)) * DAY);
