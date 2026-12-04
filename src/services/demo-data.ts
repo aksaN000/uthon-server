@@ -3,6 +3,7 @@ import { ObjectId } from "mongodb";
 import { clientUrl } from "../config.js";
 import { findDistrict } from "../data/districts.js";
 import { EVENT_PHOTOS } from "../data/event-photos.js";
+import { liveStart } from "./live-demo.js";
 import { collections, getDb } from "../db.js";
 import type { EventDoc, EventType, ParticipantDoc, UserInfo } from "../types.js";
 
@@ -73,7 +74,7 @@ type Spec = {
   description: string;
   meetingPoint: string;
   items: string[];
-  startsSoon?: boolean;
+  live?: boolean;
 };
 
 const UPCOMING: Spec[] = [
@@ -114,7 +115,7 @@ UPCOMING.push(
   { title: "Afternoon visit to an elderly care home", type: "Other", customType: "Elderly Care", district: "Gazipur", area: "Bishia, Kaliakair", lat: 24.0607, lng: 90.2397, inDays: 11, hour: 14, durationHours: 3, capacity: 12, joined: 5, organizer: 5, description: "An afternoon of conversation, reading newspapers aloud, songs and tea with residents of an elderly care home. Many residents rarely get visitors, so the most useful thing you can bring is time and patience.", meetingPoint: "Care home main gate, Bishia", items: ["Newspapers or old photos to talk about (optional)"] },
 );
 
-UPCOMING.push({ title: "Community kitchen at Tejgaon", type: "Food Distribution", district: "Dhaka", area: "Tejgaon", lat: 23.7639, lng: 90.3925, inDays: 0, hour: 14, startsSoon: true, durationHours: 3, capacity: 25, joined: 14, organizer: "demo", description: "Cooking and serving a hot meal for 300 people at the Tejgaon rail colony. This event starts soon, so the organiser can open the live QR check-in screen.", meetingPoint: "Tejgaon rail colony field", items: ["Apron", "Water bottle"] });
+UPCOMING.push({ title: "Community kitchen at Tejgaon", type: "Food Distribution", district: "Dhaka", area: "Tejgaon", lat: 23.7639, lng: 90.3925, inDays: 0, hour: 14, live: true, durationHours: 3, capacity: 25, joined: 14, organizer: "demo", description: "Cooking and serving a hot meal for 300 people at the Tejgaon rail colony. This is the live demo event: it is always happening now, so you can try QR check-in, attendance and the impact report at any time. It starts a fresh session every three hours.", meetingPoint: "Tejgaon rail colony field", items: ["Apron", "Water bottle"] });
 
 type ReportSpec = { items: [string, number][]; peopleReached: number; notes: string };
 
@@ -144,13 +145,7 @@ function at(inDays: number, hour: number) {
   return new Date(dhaka.getTime() - DHAKA_OFFSET);
 }
 
-function startsSoon(hour: number) {
-  const planned = at(0, hour);
-  const earliest = new Date(Date.now() + HOUR);
-  return planned > earliest ? planned : earliest;
-}
-
-async function findDemoUser(email: string, fallbackName: string): Promise<UserInfo | null> {
+export async function findDemoUser(email: string, fallbackName: string): Promise<UserInfo | null> {
   const db = await getDb();
   const user = await db.collection("user").findOne({ email });
   return user ? { id: String(user._id), name: user.name ?? fallbackName, email, image: user.image ?? null } : null;
@@ -206,14 +201,14 @@ async function buildDemoData() {
     if (!district) throw new Error(`Unknown district ${spec.district}`);
 
     const eventId = new ObjectId();
-    const eventDate = spec.startsSoon ? startsSoon(spec.hour) : at(spec.inDays, spec.hour);
+    const eventDate = spec.live ? liveStart() : at(spec.inDays, spec.hour);
     const going = Math.min(spec.joined, spec.capacity ?? spec.joined);
     const waitlisted = spec.capacity && spec.joined >= spec.capacity ? 3 : 0;
     const attendedCount = spec.past ? Math.round(going * spec.attendedRatio) : 0;
 
     const list: ParticipantDoc[] = [];
     const pool = [...VOLUNTEERS].sort(() => Math.random() - 0.5);
-    const volunteerJoins = demoVolunteer && (spec.past ? index % 2 === 0 : [0, 1, 9, 12, 13, 23].includes(index));
+    const volunteerJoins = demoVolunteer && (spec.live || (spec.past ? index % 2 === 0 : [0, 1, 9, 12, 13, 23].includes(index)));
 
     const users = pool.slice(0, going + waitlisted);
     const demoIndex = volunteerJoins ? (spec.title.startsWith("Blanket distribution in Pallabi") ? going : 0) : -1;
@@ -230,7 +225,7 @@ async function buildDemoData() {
         status,
         plan: { travel: ["Bus", "Rickshaw", "Walking", "CNG", "Motorbike"][i % 5], leaveAt: `${String(Math.max(spec.hour - 1, 0)).padStart(2, "0")}:30` },
         statusAt: joinedAt,
-        confirmedAt: spec.inDays <= 2 && status === "going" && i % 6 !== 5 ? now : null,
+        confirmedAt: spec.inDays <= 2 && status === "going" && (spec.live || i % 6 !== 5) ? now : null,
         checkedInAt: attended ? new Date(eventDate.getTime() + 10 * 60 * 1000) : null,
         attended,
         certificateCode: attended ? certificateCode() : null,
@@ -284,6 +279,7 @@ async function buildDemoData() {
       createdAt: new Date(eventDate.getTime() - 14 * DAY),
       updatedAt: now,
       seed: true,
+      ...(spec.live ? { liveDemo: true } : {}),
     } as EventDoc);
     participantDocs.push(...list);
   }
