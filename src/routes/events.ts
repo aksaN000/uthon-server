@@ -21,8 +21,15 @@ export const PUBLIC_EVENT = { "location.meetingPoint": 0, "organizer.email": 0, 
 const HOUR = 3600000;
 const endOf = { $add: ["$eventDate", { $multiply: ["$durationHours", HOUR] }] };
 
+const DHAKA_OFFSET = 6 * HOUR;
+const DAY = 24 * HOUR;
+
+function startOfDhakaDay(now: Date) {
+  return new Date(Math.floor((now.getTime() + DHAKA_OFFSET) / DAY) * DAY - DHAKA_OFFSET);
+}
+
 export function notEnded(now = new Date()): Filter<EventDoc> {
-  return { eventDate: { $gte: new Date(now.getTime() - 12 * HOUR) }, $expr: { $gt: [endOf, now] } };
+  return { eventDate: { $gte: startOfDhakaDay(now) }, $expr: { $gt: [endOf, now] } };
 }
 
 export function ended(now = new Date()): Filter<EventDoc> {
