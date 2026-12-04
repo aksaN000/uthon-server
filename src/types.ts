@@ -64,6 +64,7 @@ export type EventDoc = {
   report: EventReport | null;
   photoCredits?: PhotoCredit[];
   organizerCertificate?: string | null;
+  liveDemo?: boolean;
   createdAt: Date;
   updatedAt: Date;
   seed?: boolean;

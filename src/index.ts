@@ -10,11 +10,22 @@ import eventsRouter from "./routes/events.js";
 import newsletterRouter from "./routes/newsletter.js";
 import participationRouter from "./routes/participation.js";
 import statsRouter from "./routes/stats.js";
+import { findDemoUser } from "./services/demo-data.js";
+import { keepLiveDemoRunning } from "./services/live-demo.js";
 
 const app = express();
 
 app.use(cors({ origin: clientOrigins() }));
 app.use(express.json({ limit: "100kb" }));
+
+app.use(async (_req, _res, next) => {
+  try {
+    await keepLiveDemoRunning(() => findDemoUser("demo.volunteer@uthon.app", "Nusrat Jahan"));
+  } catch (error) {
+    console.error("Could not refresh the live demo event", error);
+  }
+  next();
+});
 
 app.get("/", (_req, res) => {
   res.json({ name: "Uthon API", status: "running" });
